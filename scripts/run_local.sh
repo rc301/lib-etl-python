@@ -1,11 +1,8 @@
 #!/bin/bash
-# Script para executar script_exec_etl.py localmente
+# Script para executar script_name.py localmente
 # Pode executar no container Docker ou localmente
 
 set -e
-
-SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "${SCRIPTS_DIR}/.." && pwd)"
 
 # Cores para output
 GREEN='\033[0;32m'
@@ -15,12 +12,11 @@ RED='\033[0;31m'
 NC='\033[0m' # No Color
 
 # Nome do script Python
-PYTHON_SCRIPT="script_exec_etl.py"
+PYTHON_SCRIPT="script_name.py"
 CONTAINER_NAME="aws-glue-5-container"
 
-PYTHON_SCRIPT_PATH="${SCRIPTS_DIR}/${PYTHON_SCRIPT}"
-REQUIREMENTS_FILE="${ROOT_DIR}/requirements.txt"
-DOTENV_FILE="${ROOT_DIR}/.env"
+REQUIREMENTS_FILE="requirements.txt"
+DOTENV_FILE=".env"
 
 load_dotenv() {
     if [ -f "$DOTENV_FILE" ]; then
@@ -204,9 +200,9 @@ PY
 }
 
 # Verificar se o arquivo existe
-if [ ! -f "$PYTHON_SCRIPT_PATH" ]; then
-    echo -e "${RED}Erro: Arquivo '$PYTHON_SCRIPT_PATH' não encontrado!${NC}"
-    echo -e "${YELLOW}Certifique-se de que o repositório está íntegro (scripts/ e src/).${NC}"
+if [ ! -f "$PYTHON_SCRIPT" ]; then
+    echo -e "${RED}Erro: Arquivo '$PYTHON_SCRIPT' não encontrado!${NC}"
+    echo -e "${YELLOW}Certifique-se de que o arquivo está na raiz do projeto.${NC}"
     exit 1
 fi
 
@@ -230,11 +226,11 @@ run_in_container() {
     ensure_requirements_container
     
     # Executar o script no container
-    echo -e "${GREEN}Executando: $PYTHON_SCRIPT_PATH${NC}"
+    echo -e "${GREEN}Executando: $PYTHON_SCRIPT${NC}"
     
     # Garantir que usamos apenas o nome do arquivo (sem caminho do host)
-    SCRIPT_BASENAME=$(basename "$PYTHON_SCRIPT_PATH")
-    SCRIPT_PATH="/home/hadoop/workspace/scripts/${SCRIPT_BASENAME}"
+    SCRIPT_BASENAME=$(basename "$PYTHON_SCRIPT")
+    SCRIPT_PATH="/home/hadoop/workspace/${SCRIPT_BASENAME}"
     
     # Executar no container mudando para o diretório correto primeiro
     # Construir comando com argumentos
@@ -244,7 +240,7 @@ run_in_container() {
     CMD="cd /home/hadoop/workspace && python3 ${SCRIPT_PATH} ${JOB_ARGS_Q}${CLI_ARGS_Q}"
     
     docker exec -it \
-        -e PYTHONPATH=/home/hadoop/workspace:/home/hadoop/workspace/src \
+        -e PYTHONPATH=/home/hadoop/workspace:/home/hadoop/workspace/morcego3 \
         -e LOG_LEVEL="${LOG_LEVEL:-INFO}" \
         -e INPUT_PATH="${INPUT_PATH:-}" \
         -e ENV="${ENV:-local}" \
@@ -268,7 +264,7 @@ run_local() {
     fi
     
     # Configurar variáveis de ambiente
-    export PYTHONPATH="${PYTHONPATH}:${ROOT_DIR}:${ROOT_DIR}/src"
+    export PYTHONPATH="${PYTHONPATH}:$(pwd):$(pwd)/morcego3"
     export LOG_LEVEL="${LOG_LEVEL:-INFO}"
     export INPUT_PATH="${INPUT_PATH:-}"
     export ENV="${ENV:-local}"
@@ -281,9 +277,9 @@ run_local() {
     ensure_requirements_local
     
     # Executar o script
-    echo -e "${GREEN}Executando: $PYTHON_SCRIPT_PATH${NC}"
+    echo -e "${GREEN}Executando: $PYTHON_SCRIPT${NC}"
     parse_job_args
-    python3 "$PYTHON_SCRIPT_PATH" "${JOB_ARGS_ARRAY[@]}" "$@"
+    python3 "$PYTHON_SCRIPT" "${JOB_ARGS_ARRAY[@]}" "$@"
 }
 
 # Função para exibir ajuda
