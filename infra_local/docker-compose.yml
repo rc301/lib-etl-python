@@ -1,0 +1,131 @@
+version: '3.8'
+
+services:
+  aws-glue-5:
+    image: public.ecr.aws/glue/aws-glue-libs:5
+    container_name: aws-glue-5-container
+    hostname: aws-glue-5
+    
+    # Volumes para montar código e dados (caminhos relativos à raiz do projeto)
+    volumes:
+      # Código do projeto (src-layout)
+      - ../src:/home/hadoop/workspace/src:rw
+
+      # Scripts/Jobs (ex.: scripts/script_exec_etl.py)
+      - ../scripts:/home/hadoop/workspace/scripts:rw
+
+      # Utilitários de desenvolvimento (não fazem parte do pacote instalado)
+      - ../tools:/home/hadoop/workspace/tools:rw
+
+      # Exemplos e artefatos
+      - ../examples:/home/hadoop/workspace/examples:rw
+      - ../data:/home/hadoop/workspace/data:rw
+      - ../configs:/home/hadoop/workspace/configs:rw
+
+      # Arquivos de suporte na raiz
+      - ../pyproject.toml:/home/hadoop/workspace/pyproject.toml:rw
+      - ../requirements.txt:/home/hadoop/workspace/requirements.txt:rw
+      - ../README.md:/home/hadoop/workspace/README.md:rw
+      # Cache do Maven e Python
+      - glue-maven-cache:/home/hadoop/.m2
+      - glue-python-cache:/home/hadoop/.cache
+    
+    # Variáveis de ambiente
+    environment:
+      # Configurações do AWS Glue
+      - AWS_REGION=${AWS_REGION:-us-east-1}
+      - AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-us-east-1}
+      - AWS_ACCOUNT_ID=${AWS_ACCOUNT_ID:-123456789012}
+      
+      # Configurações do Spark
+      - SPARK_MASTER=local[*]
+      - SPARK_DRIVER_MEMORY=4g
+      - SPARK_EXECUTOR_MEMORY=4g
+      - SPARK_EXECUTOR_CORES=2
+      - SPARK_DEFAULT_PARALLELISM=8
+      
+      # Configurações do Glue
+      - GLUE_ENV_TYPE=local
+      - GLUE_VERSION=5
+      - ENABLE_SPARK_UI=true
+      - SPARK_UI_PORT=4040
+      
+      # Configurações do Job (exemplo)
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - ENV=${ENV:-local}
+      - JOB_NAME=${JOB_NAME:-local-glue-job}
+      
+      # Configurações de output (exemplo)
+      - OUTPUT_WRITE_MODE=${OUTPUT_WRITE_MODE:-overwrite}
+      - OUTPUT_TABLE=${OUTPUT_TABLE:-default_table}
+      - OUTPUT_DATABASE=${OUTPUT_DATABASE:-default_database}
+      - DT_REF=${DT_REF:-auto}
+      
+      # Configurações do Python
+      - PYTHONPATH=/home/hadoop/workspace:/home/hadoop/workspace/src
+      - PYTHONUNBUFFERED=1
+      - PYTHONDONTWRITEBYTECODE=1
+      
+      # Configurações do Java
+      - JAVA_HOME=/usr/lib/jvm/java-17-amazon-corretto
+      - JAVA_TOOL_OPTIONS=-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0
+      
+      # AWS Credentials (se necessário para desenvolvimento local)
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+      - AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN:-}
+      - AWS_PROFILE=${AWS_PROFILE:-default}
+      
+      # Configurações adicionais
+      - TZ=America/Sao_Paulo
+      - DISABLE_SSL=true
+    
+    # Portas expostas
+    ports:
+      - "4040:4040"  # Spark UI
+      - "5005:5005"  # Debug port (opcional)
+    
+    # Limites de recursos
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 8G
+        reservations:
+          cpus: '2'
+          memory: 4G
+    
+    # Health check
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import sys; sys.exit(0)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    
+    # Comando padrão - mantém o container rodando
+    # Usa bash interativo para manter o container ativo
+    # Se não especificar command, o container usa o entrypoint padrão da imagem
+    # command: ["/bin/bash", "-c", "echo 'AWS Glue 5.0 Container iniciado'; echo 'Spark UI: http://localhost:4040'; echo 'Workspace: /home/hadoop/workspace'; tail -f /dev/null"]
+    
+    # Restart policy
+    restart: unless-stopped
+    
+    # Working directory
+    working_dir: /home/hadoop/workspace
+    
+    # User (hadoop é o usuário padrão da imagem AWS Glue)
+    user: hadoop
+    
+    # TTY e stdin para interatividade
+    stdin_open: true
+    tty: true
+
+# Volumes nomeados para persistência
+volumes:
+  glue-maven-cache:
+    name: glue-maven-cache
+    driver: local
+  glue-python-cache:
+    name: glue-python-cache
+    driver: local
